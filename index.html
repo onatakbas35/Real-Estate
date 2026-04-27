@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Vancouver Real Estate Map</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0f0f14;
+      color: #e8e8f0;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 18px;
+      background: #16161e;
+      border-bottom: 1px solid #2a2a38;
+      flex-shrink: 0;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .header-title {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .header-title h1 {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: #fff;
+    }
+
+    .header-title p {
+      font-size: 11px;
+      color: #888;
+      margin-top: 1px;
+    }
+
+    .toggle-group {
+      display: flex;
+      gap: 6px;
+      background: #0f0f14;
+      border-radius: 8px;
+      padding: 4px;
+    }
+
+    .toggle-btn {
+      padding: 6px 14px;
+      border: none;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.18s, color 0.18s;
+      background: transparent;
+      color: #888;
+    }
+
+    .toggle-btn.active {
+      background: #4f6ef7;
+      color: #fff;
+    }
+
+    .disclaimer {
+      font-size: 10px;
+      color: #555;
+      align-self: center;
+    }
+
+    #map-container {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+    }
+
+    #map {
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Legend */
+    .legend {
+      position: absolute;
+      bottom: 30px;
+      left: 16px;
+      z-index: 1000;
+      background: rgba(22, 22, 30, 0.95);
+      border: 1px solid #2a2a38;
+      border-radius: 10px;
+      padding: 12px 16px;
+      min-width: 200px;
+      backdrop-filter: blur(6px);
+    }
+
+    .legend h3 {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #aaa;
+      margin-bottom: 10px;
+    }
+
+    .legend-gradient {
+      height: 12px;
+      border-radius: 6px;
+      background: linear-gradient(to right, #2ecc71, #f39c12, #e74c3c);
+      margin-bottom: 6px;
+    }
+
+    .legend-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      color: #888;
+    }
+
+    .legend-mid {
+      text-align: center;
+      font-size: 10px;
+      color: #666;
+      margin-top: 2px;
+    }
+
+    /* Info panel */
+    .info-panel {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      z-index: 1000;
+      background: rgba(22, 22, 30, 0.97);
+      border: 1px solid #2a2a38;
+      border-radius: 12px;
+      padding: 16px 18px;
+      min-width: 230px;
+      max-width: 270px;
+      backdrop-filter: blur(8px);
+      transition: opacity 0.2s;
+    }
+
+    .info-panel.empty {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .info-panel .neighborhood-name {
+      font-size: 15px;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 4px;
+    }
+
+    .info-panel .neighborhood-desc {
+      font-size: 11px;
+      color: #888;
+      margin-bottom: 12px;
+      line-height: 1.5;
+    }
+
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 7px 0;
+      border-top: 1px solid #2a2a38;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      color: #888;
+    }
+
+    .stat-value {
+      font-size: 13px;
+      font-weight: 700;
+      color: #e8e8f0;
+    }
+
+    .stat-value.highlight {
+      color: #4f6ef7;
+    }
+
+    .color-swatch {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-right: 5px;
+      vertical-align: middle;
+    }
+
+    .hint {
+      position: absolute;
+      bottom: 30px;
+      right: 16px;
+      z-index: 1000;
+      font-size: 11px;
+      color: #555;
+      pointer-events: none;
+    }
+
+    /* Leaflet popup override */
+    .leaflet-popup-content-wrapper {
+      background: #16161e;
+      color: #e8e8f0;
+      border: 1px solid #2a2a38;
+      border-radius: 10px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+    }
+    .leaflet-popup-tip {
+      background: #16161e;
+    }
+    .leaflet-popup-content {
+      margin: 12px 14px;
+    }
+    .popup-title {
+      font-size: 14px;
+      font-weight: 700;
+      margin-bottom: 8px;
+      color: #fff;
+    }
+    .popup-row {
+      font-size: 12px;
+      color: #aaa;
+      margin-bottom: 4px;
+    }
+    .popup-row span {
+      color: #e8e8f0;
+      font-weight: 600;
+    }
+
+    /* Leaflet attribution override */
+    .leaflet-control-attribution {
+      background: rgba(15,15,20,0.8) !important;
+      color: #555 !important;
+    }
+    .leaflet-control-attribution a {
+      color: #777 !important;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-title">
+    <h1>Vancouver Real Estate Map</h1>
+    <p>Downtown sub-area pricing — hover or click any zone</p>
+  </div>
+  <div class="toggle-group">
+    <button class="toggle-btn active" id="btn-purchase" onclick="setMode('purchase')">Purchase $/m²</button>
+    <button class="toggle-btn" id="btn-rental" onclick="setMode('rental')">Rental $/mo</button>
+  </div>
+  <span class="disclaimer">Estimates based on 2024 market data · CAD</span>
+</header>
+
+<div id="map-container">
+  <div id="map"></div>
+
+  <div class="legend">
+    <h3 id="legend-title">Avg Purchase Price (CAD/m²)</h3>
+    <div class="legend-gradient"></div>
+    <div class="legend-labels">
+      <span id="legend-min">$9,000</span>
+      <span id="legend-max">$20,000</span>
+    </div>
+  </div>
+
+  <div class="info-panel empty" id="info-panel">
+    <div class="neighborhood-name" id="info-name"></div>
+    <div class="neighborhood-desc" id="info-desc"></div>
+    <div class="stat-row">
+      <span class="stat-label">Avg Purchase Price</span>
+      <span class="stat-value highlight" id="info-purchase"></span>
+    </div>
+    <div class="stat-row">
+      <span class="stat-label">Per Square Metre</span>
+      <span class="stat-value" id="info-sqm"></span>
+    </div>
+    <div class="stat-row">
+      <span class="stat-label">Avg 1BR Rental/mo</span>
+      <span class="stat-value" id="info-rental"></span>
+    </div>
+    <div class="stat-row">
+      <span class="stat-label">Avg 2BR Rental/mo</span>
+      <span class="stat-value" id="info-rental2"></span>
+    </div>
+    <div class="stat-row">
+      <span class="stat-label">Price Tier</span>
+      <span class="stat-value" id="info-tier"></span>
+    </div>
+  </div>
+
+  <div class="hint" id="hint">Hover over a neighbourhood</div>
+</div>
+
+<script>
+// ─── DATA ────────────────────────────────────────────────────────────────────
+// All prices in CAD. Purchase = avg $/sqm condo/apartment. Rental = monthly avg.
+// Sources: REBGV 2024, Zolo, Rentals.ca, Urban Analytics Group estimates.
+
+const neighborhoods = [
+  {
+    id: "coal-harbour",
+    name: "Coal Harbour",
+    desc: "Ultra-premium waterfront condos with marina and mountain views. Home to some of Vancouver's most expensive per-sqft towers.",
+    purchasePerSqm: 19800,
+    avgPurchase: 1950000,
+    rental1BR: 3600,
+    rental2BR: 5200,
+    tier: "Ultra Premium",
+    polygon: [
+      [-123.143, 49.2950],
+      [-123.120, 49.2950],
+      [-123.115, 49.2870],
+      [-123.128, 49.2840],
+      [-123.143, 49.2840]
+    ]
+  },
+  {
+    id: "west-end",
+    name: "West End",
+    desc: "Dense high-rise residential district with tree-lined streets, beach access, and a vibrant community feel.",
+    purchasePerSqm: 13200,
+    avgPurchase: 870000,
+    rental1BR: 2650,
+    rental2BR: 3700,
+    tier: "Premium",
+    polygon: [
+      [-123.148, 49.2870],
+      [-123.128, 49.2870],
+      [-123.128, 49.2755],
+      [-123.140, 49.2720],
+      [-123.148, 49.2730]
+    ]
+  },
+  {
+    id: "downtown-core",
+    name: "Downtown Core",
+    desc: "Vancouver's CBD with a mix of commercial towers, condos, hotels, and retail. High walkability and transit access.",
+    purchasePerSqm: 15800,
+    avgPurchase: 1150000,
+    rental1BR: 3050,
+    rental2BR: 4300,
+    tier: "Very High",
+    polygon: [
+      [-123.128, 49.2910],
+      [-123.105, 49.2905],
+      [-123.102, 49.2800],
+      [-123.112, 49.2770],
+      [-123.128, 49.2770]
+    ]
+  },
+  {
+    id: "yaletown",
+    name: "Yaletown",
+    desc: "Converted warehouse district turned upscale condo neighbourhood. Boutique restaurants, False Creek seawall, and luxury amenities.",
+    purchasePerSqm: 17200,
+    avgPurchase: 1320000,
+    rental1BR: 3200,
+    rental2BR: 4600,
+    tier: "Very High",
+    polygon: [
+      [-123.128, 49.2770],
+      [-123.112, 49.2770],
+      [-123.108, 49.2700],
+      [-123.120, 49.2680],
+      [-123.128, 49.2710]
+    ]
+  },
+  {
+    id: "gastown",
+    name: "Gastown",
+    desc: "Vancouver's oldest neighbourhood with heritage brick buildings, cobblestone streets, and a booming tech sector presence.",
+    purchasePerSqm: 13800,
+    avgPurchase: 890000,
+    rental1BR: 2750,
+    rental2BR: 3900,
+    tier: "Premium",
+    polygon: [
+      [-123.108, 49.2905],
+      [-123.093, 49.2895],
+      [-123.090, 49.2825],
+      [-123.102, 49.2800],
+      [-123.108, 49.2830]
+    ]
+  },
+  {
+    id: "chinatown",
+    name: "Chinatown",
+    desc: "Historic cultural district undergoing rapid gentrification. Unique heritage character with growing condo development.",
+    purchasePerSqm: 11500,
+    avgPurchase: 720000,
+    rental1BR: 2300,
+    rental2BR: 3300,
+    tier: "High",
+    polygon: [
+      [-123.102, 49.2800],
+      [-123.090, 49.2825],
+      [-123.088, 49.2760],
+      [-123.095, 49.2740],
+      [-123.103, 49.2750]
+    ]
+  },
+  {
+    id: "strathcona",
+    name: "Strathcona",
+    desc: "Vancouver's oldest residential neighbourhood, east of Chinatown. Rapidly evolving with artists, heritage homes, and new builds.",
+    purchasePerSqm: 9200,
+    avgPurchase: 640000,
+    rental1BR: 1950,
+    rental2BR: 2800,
+    tier: "Moderate",
+    polygon: [
+      [-123.090, 49.2825],
+      [-123.074, 49.2810],
+      [-123.072, 49.2680],
+      [-123.085, 49.2670],
+      [-123.090, 49.2700],
+      [-123.088, 49.2760]
+    ]
+  },
+  {
+    id: "mount-pleasant",
+    name: "Mount Pleasant",
+    desc: "Trendy south False Creek neighbourhood with independent shops, craft breweries, and a mix of heritage and new construction.",
+    purchasePerSqm: 11800,
+    avgPurchase: 780000,
+    rental1BR: 2400,
+    rental2BR: 3400,
+    tier: "High",
+    polygon: [
+      [-123.108, 49.2700],
+      [-123.085, 49.2680],
+      [-123.085, 49.2540],
+      [-123.108, 49.2545]
+    ]
+  },
+  {
+    id: "fairview",
+    name: "Fairview / South Granville",
+    desc: "Mid-rise residential with proximity to VGH and Broadway. Popular with healthcare workers and young professionals.",
+    purchasePerSqm: 13000,
+    avgPurchase: 920000,
+    rental1BR: 2550,
+    rental2BR: 3600,
+    tier: "Premium",
+    polygon: [
+      [-123.140, 49.2720],
+      [-123.128, 49.2755],
+      [-123.120, 49.2680],
+      [-123.108, 49.2700],
+      [-123.108, 49.2545],
+      [-123.140, 49.2545]
+    ]
+  },
+  {
+    id: "kitsilano",
+    name: "Kitsilano",
+    desc: "Beloved beachside community with heritage homes, condos, yoga studios, and one of Vancouver's best beach strips.",
+    purchasePerSqm: 14500,
+    avgPurchase: 1050000,
+    rental1BR: 2750,
+    rental2BR: 3900,
+    tier: "Premium",
+    polygon: [
+      [-123.172, 49.2770],
+      [-123.140, 49.2760],
+      [-123.140, 49.2545],
+      [-123.172, 49.2545]
+    ]
+  },
+  {
+    id: "olympic-village",
+    name: "Olympic Village",
+    desc: "Purpose-built sustainable neighbourhood for the 2010 Olympics. Modern condos on False Creek's south shore with seawall access.",
+    purchasePerSqm: 14800,
+    avgPurchase: 1100000,
+    rental1BR: 2900,
+    rental2BR: 4100,
+    tier: "Very High",
+    polygon: [
+      [-123.120, 49.2720],
+      [-123.108, 49.2700],
+      [-123.108, 49.2640],
+      [-123.120, 49.2640]
+    ]
+  }
+];
+
+// ─── COLOUR SCALE ─────────────────────────────────────────────────────────────
+const PURCHASE_MIN = 9000;
+const PURCHASE_MAX = 20000;
+const RENTAL_MIN   = 1900;
+const RENTAL_MAX   = 3700;
+
+function lerpColor(t) {
+  // green (#2ecc71) → amber (#f39c12) → red (#e74c3c)
+  t = Math.max(0, Math.min(1, t));
+  let r, g, b;
+  if (t < 0.5) {
+    const s = t * 2;
+    r = Math.round(46  + s * (243 - 46));
+    g = Math.round(204 + s * (156 - 204));
+    b = Math.round(113 + s * (18  - 113));
+  } else {
+    const s = (t - 0.5) * 2;
+    r = Math.round(243 + s * (231 - 243));
+    g = Math.round(156 + s * (76  - 156));
+    b = Math.round(18  + s * (60  - 18));
+  }
+  return `rgb(${r},${g},${b})`;
+}
+
+function purchaseColor(n) {
+  return lerpColor((n.purchasePerSqm - PURCHASE_MIN) / (PURCHASE_MAX - PURCHASE_MIN));
+}
+function rentalColor(n) {
+  return lerpColor((n.rental1BR - RENTAL_MIN) / (RENTAL_MAX - RENTAL_MIN));
+}
+
+// ─── MAP SETUP ────────────────────────────────────────────────────────────────
+const map = L.map('map', {
+  center: [49.278, -123.118],
+  zoom: 14,
+  zoomControl: true,
+  preferCanvas: true
+});
+
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+  attribution: '&copy; <a href="https://carto.com/">CARTO</a> &copy; <a href="https://www.openstreetmap.org/copyright">OSM</a>',
+  subdomains: 'abcd',
+  maxZoom: 19
+}).addTo(map);
+
+// ─── STATE ────────────────────────────────────────────────────────────────────
+let mode = 'purchase'; // 'purchase' | 'rental'
+let layers = [];
+let activeLayer = null;
+
+// ─── LEGEND CONTENT ───────────────────────────────────────────────────────────
+function updateLegend() {
+  if (mode === 'purchase') {
+    document.getElementById('legend-title').textContent = 'Avg Purchase Price (CAD/m²)';
+    document.getElementById('legend-min').textContent = '$9,000';
+    document.getElementById('legend-max').textContent = '$20,000';
+  } else {
+    document.getElementById('legend-title').textContent = 'Avg 1BR Rental (CAD/mo)';
+    document.getElementById('legend-min').textContent = '$1,900';
+    document.getElementById('legend-max').textContent = '$3,700';
+  }
+}
+
+// ─── INFO PANEL ───────────────────────────────────────────────────────────────
+function showInfo(n, color) {
+  const panel = document.getElementById('info-panel');
+  panel.classList.remove('empty');
+  document.getElementById('info-name').innerHTML =
+    `<span class="color-swatch" style="background:${color}"></span>${n.name}`;
+  document.getElementById('info-desc').textContent = n.desc;
+  document.getElementById('info-purchase').textContent = `$${n.avgPurchase.toLocaleString()}`;
+  document.getElementById('info-sqm').textContent = `$${n.purchasePerSqm.toLocaleString()} / m²`;
+  document.getElementById('info-rental').textContent = `$${n.rental1BR.toLocaleString()}`;
+  document.getElementById('info-rental2').textContent = `$${n.rental2BR.toLocaleString()}`;
+  document.getElementById('info-tier').textContent = n.tier;
+  document.getElementById('hint').style.display = 'none';
+}
+
+function hideInfo() {
+  document.getElementById('info-panel').classList.add('empty');
+  document.getElementById('hint').style.display = '';
+}
+
+// ─── POLYGON LAYER BUILDER ────────────────────────────────────────────────────
+function buildLayers() {
+  layers.forEach(l => map.removeLayer(l));
+  layers = [];
+
+  neighborhoods.forEach(n => {
+    const colorFn = mode === 'purchase' ? purchaseColor : rentalColor;
+    const color   = colorFn(n);
+
+    // GeoJSON uses [lng, lat], Leaflet polygon uses [lat, lng]
+    const latlngs = n.polygon.map(([lng, lat]) => [lat, lng]);
+
+    const poly = L.polygon(latlngs, {
+      color:       color,
+      fillColor:   color,
+      fillOpacity: 0.52,
+      weight:      2,
+      opacity:     0.85
+    });
+
+    // Label
+    const center = poly.getBounds().getCenter();
+    const label = L.divIcon({
+      className: '',
+      html: `<div style="
+        font-size:10px;
+        font-weight:700;
+        color:#fff;
+        text-shadow:0 1px 3px rgba(0,0,0,0.9),0 0 6px rgba(0,0,0,0.8);
+        white-space:nowrap;
+        pointer-events:none;
+        text-align:center;
+        line-height:1.3;
+      ">${n.name}<br><span style="font-size:9px;font-weight:400;opacity:0.85">${
+        mode === 'purchase'
+          ? `$${(n.purchasePerSqm/1000).toFixed(0)}k/m²`
+          : `$${n.rental1BR.toLocaleString()}/mo`
+      }</span></div>`,
+      iconAnchor: [50, 12],
+      iconSize:   [100, 24]
+    });
+
+    const marker = L.marker(center, { icon: label, interactive: false });
+
+    poly.on('mouseover', function(e) {
+      this.setStyle({ fillOpacity: 0.78, weight: 3 });
+      showInfo(n, color);
+    });
+    poly.on('mouseout', function(e) {
+      if (activeLayer !== this) {
+        this.setStyle({ fillOpacity: 0.52, weight: 2 });
+      }
+    });
+    poly.on('click', function(e) {
+      if (activeLayer && activeLayer !== this) {
+        const prev = layers.find(l => l.poly === this);
+        activeLayer.setStyle({ fillOpacity: 0.52, weight: 2 });
+      }
+      activeLayer = this;
+      this.setStyle({ fillOpacity: 0.82, weight: 3 });
+      showInfo(n, color);
+    });
+
+    poly.addTo(map);
+    marker.addTo(map);
+    layers.push(poly, marker);
+  });
+}
+
+// ─── MODE TOGGLE ─────────────────────────────────────────────────────────────
+function setMode(m) {
+  mode = m;
+  document.getElementById('btn-purchase').classList.toggle('active', m === 'purchase');
+  document.getElementById('btn-rental').classList.toggle('active', m === 'rental');
+  updateLegend();
+  buildLayers();
+  hideInfo();
+}
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+updateLegend();
+buildLayers();
+</script>
+</body>
+</html>
